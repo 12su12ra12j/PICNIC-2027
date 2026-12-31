@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gorubathan Picnic 2027 — Mobile Organizer Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF5E8',
+            creamCard: '#FFFDF7',
+            crimson: '#A92B2B',
+            crimsonDark: '#7E1D1D',
+            gold: '#D4A03A',
+            goldLight: '#F4E5C2',
+            forest: '#2E6B4E',
+            forestLight: '#E3F0E9',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+      background-color: #FAF5E8;
+      color: #231F1E;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .botanical-border {
+      border: 1.5px solid rgba(212, 160, 58, 0.45);
+      box-shadow: 0 4px 16px rgba(169, 43, 43, 0.06);
+    }
+    .ribbon-header {
+      background: linear-gradient(135deg, #A92B2B 0%, #7E1D1D 100%);
+      border-bottom: 3px solid #D4A03A;
+    }
+    .touch-btn {
+      min-height: 44px;
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #ccc !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 lg:pb-8">
+  <!-- Toast / Message Box (no alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92vw] max-w-sm pointer-events-none"></div>
+
+  <!-- In-App Reset Confirmation Modal -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="bg-creamCard rounded-2xl max-w-sm w-full p-5 botanical-border space-y-4">
+      <div class="space-y-1.5">
+        <h2 id="resetModalTitle" class="text-lg font-extrabold text-crimson">Reset 42-Member List?</h2>
+        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed">
+          This restores the default 42 participants and clears all recorded payments, expenses, and checklist edits. Export a CSV or JSON backup first if you need to keep them.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btnCancelReset" type="button" class="touch-btn px-4 py-2.5 rounded-xl bg-cream border border-gold/60 text-stone-800 text-sm font-bold cursor-pointer">
+          Cancel
+        </button>
+        <button id="btnConfirmReset" type="button" class="touch-btn px-4 py-2.5 rounded-xl bg-crimson hover:bg-crimsonDark text-white text-sm font-bold cursor-pointer">
+          Reset Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Compact Festive Header -->
+  <header class="ribbon-header text-white no-print">
+    <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-3.5 flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-goldLight text-crimson flex items-center justify-center font-extrabold text-base shrink-0 border-2 border-gold">
+            GP
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h1 class="text-base sm:text-xl font-extrabold tracking-tight truncate">Gorubathan Picnic 2027</h1>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-goldLight text-crimsonDark">
+                Suraj Mallik
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-cream/95 truncate">
+              Chel Riverbank, Kalimpong (~60 km from Siliguri) · 03/01/2027 · ₹700/head
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile-Friendly Action Strip -->
+      <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+        <button id="btnExportCsv" type="button" class="touch-btn px-3 py-2 rounded-xl bg-creamCard text-crimsonDark hover:bg-goldLight text-xs font-bold transition cursor-pointer">
+          Export CSV
+        </button>
+        <button id="btnExportJson" type="button" class="touch-btn px-3 py-2 rounded-xl bg-creamCard text-crimsonDark hover:bg-goldLight text-xs font-bold transition cursor-pointer">
+          JSON Backup
+        </button>
+        <label class="touch-btn px-3 py-2 rounded-xl bg-goldLight text-crimsonDark hover:bg-gold/40 text-xs font-bold transition cursor-pointer flex items-center justify-center">
+          Restore JSON
+          <input id="inputRestoreJson" type="file" accept="application/json,.json" class="hidden" />
+        </label>
+        <button id="btnPrint" type="button" class="touch-btn px-3 py-2 rounded-xl bg-forest text-white hover:bg-[#24563e] text-xs font-bold border border-gold/60 transition cursor-pointer">
+          Print Summary
+        </button>
+        <button id="btnOpenReset" type="button" class="touch-btn col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-crimsonDark/90 hover:bg-black/20 text-cream text-xs font-bold border border-white/25 transition cursor-pointer">
+          Reset List
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Desktop Top Tab Bar (hidden on mobile where sticky bottom nav is primary) -->
+  <div class="hidden lg:block max-w-6xl w-full mx-auto px-6 pt-5 no-print">
+    <nav class="flex gap-2" role="tablist" aria-label="Dashboard Sections">
+      <button data-tab="overview" class="tab-btn touch-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-crimson text-white cursor-pointer">Overview</button>
+      <button data-tab="members" class="tab-btn touch-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-creamCard text-stone-700 border border-gold/40 cursor-pointer">Members (42)</button>
+      <button data-tab="expenses" class="tab-btn touch-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-creamCard text-stone-700 border border-gold/40 cursor-pointer">Expenses</button>
+      <button data-tab="menu" class="tab-btn touch-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-creamCard text-stone-700 border border-gold/40 cursor-pointer">Menu &amp; Checklist</button>
+      <button data-tab="messages" class="tab-btn touch-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-creamCard text-stone-700 border border-gold/40 cursor-pointer">Messages (EN/HI)</button>
+    </nav>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 flex-1 space-y-4">
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div class="bg-creamCard rounded-2xl p-3.5 botanical-border print-card">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Confirmed</p>
+          <p id="kpiMembers" class="text-2xl font-extrabold text-crimson mt-0.5">42</p>
+          <p id="kpiMembersSub" class="text-[11px] text-stone-600 mt-0.5">0 excl · 4 dupes</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3.5 botanical-border print-card">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Expected</p>
+          <p id="kpiExpected" class="text-2xl font-extrabold text-stone-900 mt-0.5">₹29,400</p>
+          <p class="text-[11px] text-stone-600 mt-0.5">₹700 per head</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3.5 botanical-border print-card">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Collected</p>
+          <p id="kpiCollected" class="text-2xl font-extrabold text-forest mt-0.5">₹0</p>
+          <p id="kpiCollectedPct" class="text-[11px] text-forest font-semibold mt-0.5">0% collected</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3.5 botanical-border print-card">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Pending</p>
+          <p id="kpiPending" class="text-2xl font-extrabold text-amber-700 mt-0.5">₹29,400</p>
+          <p id="kpiPaidCount" class="text-[11px] text-stone-600 mt-0.5">0 paid · 42 due</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3.5 botanical-border print-card">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Remaining Cash</p>
+          <p id="kpiRemainingCash" class="text-2xl font-extrabold text-stone-900 mt-0.5">₹0</p>
+          <p id="kpiExpensesSub" class="text-[11px] text-stone-600 mt-0.5">Spent: ₹0</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3.5 botanical-border print-card">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Deadline</p>
+          <p class="text-base font-extrabold text-crimson mt-0.5">30/12/2026</p>
+          <span id="deadlineBadge" class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Checking...</span>
+        </div>
+      </div>
+
+      <!-- Collection Progress Bar -->
+      <div class="bg-creamCard rounded-2xl p-4 botanical-border space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-stone-700">Contribution Progress</span>
+          <span id="progressLabel" class="text-forest">₹0 / ₹29,400 (0%)</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-goldLight overflow-hidden">
+          <div id="progressBarFill" class="h-full bg-forest transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- One-Tap Family Headcount Multiplier -->
+      <div class="bg-creamCard rounded-2xl p-4 botanical-border space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-bold text-crimson">One-Tap Family Headcount Calculator</h2>
+          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-forestLight text-forest">₹700 × N</span>
+        </div>
+        <div class="grid grid-cols-5 gap-2" id="multiplierRow">
+          <button type="button" data-mult="1" class="mult-btn touch-btn rounded-xl font-extrabold text-sm bg-cream border border-gold/60 text-stone-800 cursor-pointer">1x</button>
+          <button type="button" data-mult="2" class="mult-btn touch-btn rounded-xl font-extrabold text-sm bg-crimson text-white cursor-pointer">2x</button>
+          <button type="button" data-mult="3" class="mult-btn touch-btn rounded-xl font-extrabold text-sm bg-cream border border-gold/60 text-stone-800 cursor-pointer">3x</button>
+          <button type="button" data-mult="4" class="mult-btn touch-btn rounded-xl font-extrabold text-sm bg-cream border border-gold/60 text-stone-800 cursor-pointer">4x</button>
+          <button type="button" data-mult="5" class="mult-btn touch-btn rounded-xl font-extrabold text-sm bg-cream border border-gold/60 text-stone-800 cursor-pointer">5x</button>
+        </div>
+        <div class="flex items-center justify-between bg-cream rounded-xl px-4 py-3 border border-gold/40">
+          <span id="multDetail" class="text-xs sm:text-sm font-semibold text-stone-700">2 family members</span>
+          <span id="multTotal" class="text-xl font-extrabold text-forest">₹1,400</span>
+        </div>
+      </div>
+
+      <!-- Duplicate Verification Card -->
+      <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm text-amber-950 leading-relaxed">
+          <strong>Duplicate Verification Needed:</strong> <strong>Manju Mallick</strong> (#8 &amp; #39) and <strong>Ajay Mallick</strong> (#9 &amp; #37) appear twice. Confirm if they are distinct people or exclude accidental duplicates.
+        </div>
+        <button id="btnJumpDupes" type="button" class="touch-btn px-4 py-2 rounded-xl bg-amber-300/80 hover:bg-amber-300 text-amber-950 text-xs font-extrabold shrink-0 cursor-pointer">
+          Review Dupes (4)
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 2: MEMBERS (CARD-BASED MOBILE ROWS) -->
+    <section id="tab-members" class="tab-panel hidden space-y-3.5">
+      <!-- Add Member Card -->
+      <form id="addMemberForm" class="bg-creamCard rounded-2xl p-3.5 botanical-border space-y-2.5">
+        <h2 class="text-sm font-bold text-crimson">Add Participant</h2>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="newMemberName" type="text" required placeholder="Full name"
+            class="touch-btn flex-1 px-3.5 py-2 rounded-xl border border-gold/60 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-crimson" />
+          <input id="newMemberNote" type="text" placeholder="Note (optional)"
+            class="touch-btn sm:w-44 px-3.5 py-2 rounded-xl border border-gold/60 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-crimson" />
+          <button type="submit" class="touch-btn px-4 py-2 rounded-xl bg-forest hover:bg-[#24563e] text-white text-sm font-bold cursor-pointer shrink-0">
+            + Add
+          </button>
+        </div>
+      </form>
+
+      <!-- Search + Status Filter Chips -->
+      <div class="bg-creamCard rounded-2xl p-3.5 botanical-border space-y-2.5">
+        <input id="searchMembers" type="search" placeholder="Instant search by name or note..."
+          class="touch-btn w-full px-3.5 py-2 rounded-xl border border-gold/60 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-crimson" />
+        <div class="flex flex-wrap gap-1.5" id="memberFilters">
+          <button type="button" data-filter="all" class="filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-crimson text-white cursor-pointer">All</button>
+          <button type="button" data-filter="paid" class="filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cream text-stone-700 border border-gold/40 cursor-pointer">Paid</button>
+          <button type="button" data-filter="partial" class="filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cream text-stone-700 border border-gold/40 cursor-pointer">Partial</button>
+          <button type="button" data-filter="pending" class="filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cream text-stone-700 border border-gold/40 cursor-pointer">Pending</button>
+          <button type="button" data-filter="dupes" class="filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cream text-stone-700 border border-gold/40 cursor-pointer">Dupes</button>
+          <button type="button" data-filter="excluded" class="filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cream text-stone-700 border border-gold/40 cursor-pointer">Excluded</button>
+        </div>
+      </div>
+
+      <!-- Collapsible / Card-Based Participant List -->
+      <div id="membersCardsContainer" class="space-y-2.5 print-card"></div>
+    </section>
+
+    <!-- TAB 3: EXPENSES -->
+    <section id="tab-expenses" class="tab-panel hidden space-y-4">
+      <!-- Live Balance Strip -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-creamCard rounded-2xl p-3 botanical-border">
+          <p class="text-[10px] font-bold uppercase text-stone-500">Collected</p>
+          <p id="expCollected" class="text-base sm:text-lg font-extrabold text-forest mt-0.5">₹0</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3 botanical-border">
+          <p class="text-[10px] font-bold uppercase text-stone-500">Spent</p>
+          <p id="expTotal" class="text-base sm:text-lg font-extrabold text-crimson mt-0.5">₹0</p>
+        </div>
+        <div class="bg-creamCard rounded-2xl p-3 botanical-border">
+          <p class="text-[10px] font-bold uppercase text-stone-500">Remaining</p>
+          <p id="expRemaining" class="text-base sm:text-lg font-extrabold text-stone-900 mt-0.5">₹0</p>
+        </div>
+      </div>
+
+      <!-- Add Expense Form -->
+      <form id="addExpenseForm" class="bg-creamCard rounded-2xl p-4 botanical-border space-y-3">
+        <h2 class="text-sm sm:text-base font-bold text-crimson">Log Picnic Expense</h2>
+        <input id="expenseTitle" type="text" required placeholder="Description (e.g., Bus advance, Pork & Chicken)"
+          class="touch-btn w-full px-3.5 py-2 rounded-xl border border-gold/60 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-crimson" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <select id="expenseCategory" class="touch-btn px-3 py-2 rounded-xl border border-gold/60 bg-white text-sm">
+            <option value="Transport">Transport</option>
+            <option value="Food & Beverages">Food &amp; Beverages</option>
+            <option value="Venue & Equipment">Venue &amp; Equipment</option>
+            <option value="Miscellaneous">Miscellaneous</option>
+          </select>
+          <input id="expenseAmount" type="number" min="1" required placeholder="Amount (₹)"
+            class="touch-btn px-3 py-2 rounded-xl border border-gold/60 bg-white text-sm" />
+          <input id="expenseDate" type="date" value="2026-12-30"
+            class="touch-btn px-3 py-2 rounded-xl border border-gold/60 bg-white text-sm" />
+        </div>
+        <button type="submit" class="touch-btn w-full py-2.5 rounded-xl bg-crimson hover:bg-crimsonDark text-white text-sm font-bold cursor-pointer">
+          + Add Expense
+        </button>
+      </form>
+
+      <!-- Category Totals -->
+      <div id="categoryBreakdown" class="grid grid-cols-2 gap-2.5"></div>
+
+      <!-- Expense Cards -->
+      <div id="expensesList" class="space-y-2"></div>
+    </section>
+
+    <!-- TAB 4: MENU & CHECKLIST -->
+    <section id="tab-menu" class="tab-panel hidden space-y-4">
+      <div class="bg-creamCard rounded-2xl p-4 botanical-border space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-bold text-crimson">Organizer Checklist</h2>
+          <span id="checklistProgress" class="text-xs font-bold px-2.5 py-1 rounded-full bg-forestLight text-forest">0 / 7 done</span>
+        </div>
+        <div id="checklistItems" class="space-y-2"></div>
+        <form id="addChecklistForm" class="flex gap-2 pt-1">
+          <input id="newChecklistText" type="text" placeholder="Add checklist item..."
+            class="touch-btn flex-1 px-3.5 py-2 rounded-xl border border-gold/60 bg-white text-sm" />
+          <button type="submit" class="touch-btn px-4 py-2 rounded-xl bg-forest text-white text-sm font-bold cursor-pointer">Add</button>
+        </form>
+      </div>
+
+      <div class="bg-creamCard rounded-2xl p-4 botanical-border space-y-3">
+        <h2 class="text-sm sm:text-base font-bold text-crimson">Picnic Menu &amp; Inclusions</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+          <div class="p-3 rounded-xl bg-white border border-gold/35">
+            <p class="font-bold text-forest">Breakfast</p>
+            <p class="text-xs text-stone-600 mt-0.5">Morning Tea &amp; Snacks</p>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-gold/35">
+            <p class="font-bold text-crimson">Main Course Feast</p>
+            <p class="text-xs text-stone-600 mt-0.5">Chicken Curry, Pork Curry, Daal, Mix Veg, Papad, Bhaja Baingan, Steamed Rice, Dahi &amp; Mishti</p>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-gold/35">
+            <p class="font-bold text-stone-900">Bus Transport</p>
+            <p class="text-xs text-stone-600 mt-0.5">Round-Trip Bus (Siliguri ↔ Gorubathan)</p>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-gold/35">
+            <p class="font-bold text-stone-900">Music System</p>
+            <p class="text-xs text-stone-600 mt-0.5">DJ &amp; Sound System</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MESSAGES (EN / HI) -->
+    <section id="tab-messages" class="tab-panel hidden space-y-3.5">
+      <div class="bg-creamCard rounded-2xl p-4 botanical-border flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-crimson">WhatsApp Broadcast Messages</h2>
+          <p class="text-xs text-stone-600">Live headcount &amp; collection figures included.</p>
+        </div>
+        <div class="inline-flex rounded-xl bg-cream p-1 border border-gold/50">
+          <button id="langEn" type="button" class="touch-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-crimson text-white cursor-pointer">English</button>
+          <button id="langHi" type="button" class="touch-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-stone-700 cursor-pointer">हिन्दी</button>
+        </div>
+      </div>
+      <div id="messageCards" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- Sticky Bottom Navigation Bar (Mobile Thumb-Friendly) -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-creamCard/95 backdrop-blur border-t-2 border-gold/60 safe-bottom lg:hidden no-print" aria-label="Primary Mobile Navigation">
+    <div class="grid grid-cols-5 max-w-md mx-auto">
+      <button type="button" data-tab="overview" class="mobile-nav-btn touch-btn flex flex-col items-center justify-center py-1.5 text-[11px] font-bold text-crimson cursor-pointer">
+        <span>Overview</span>
+      </button>
+      <button type="button" data-tab="members" class="mobile-nav-btn touch-btn flex flex-col items-center justify-center py-1.5 text-[11px] font-semibold text-stone-600 cursor-pointer">
+        <span>Members</span>
+      </button>
+      <button type="button" data-tab="expenses" class="mobile-nav-btn touch-btn flex flex-col items-center justify-center py-1.5 text-[11px] font-semibold text-stone-600 cursor-pointer">
+        <span>Expenses</span>
+      </button>
+      <button type="button" data-tab="menu" class="mobile-nav-btn touch-btn flex flex-col items-center justify-center py-1.5 text-[11px] font-semibold text-stone-600 cursor-pointer">
+        <span>Menu</span>
+      </button>
+      <button type="button" data-tab="messages" class="mobile-nav-btn touch-btn flex flex-col items-center justify-center py-1.5 text-[11px] font-semibold text-stone-600 cursor-pointer">
+        <span>Messages</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'gorubathan_picnic_2027_mobile_v1';
+      const PER_HEAD = 700;
+
+      const DEFAULT_NAMES = [
+        'Prabhu Mallick', 'Sita Mallick', 'Babul Mallick', 'Sova Mallick', 'Rajveer Mallick',
+        'Avinash Mallick', 'Uma Mallick', 'Manju Mallick', 'Ajay Mallick', 'Chanda Mallick',
+        'Naisha Mallick', 'Muskan Mallick', 'Manish Mallick', 'Sumitra Mallick', 'Rubi Mallick',
+        'Sahil Mallick', 'Payal Mallick', 'Rahul Mallick', 'Resham Mallick', 'Rajnath Yadav',
+        'Meera Yadav', 'Trilok Yadav', 'Namrata Mallick', 'Barham Mallick', 'Baby Mallick',
+        'Shankar Mallick', "Shankar Bhaiya's spouse", 'Lalita Mallick', 'Suraj Mallik', 'Mala Mallick',
+        'Reeta Devi', 'Ankush Mallick', 'Bikky Mallick', 'Anjali Mallick', 'Sanjay Basfore',
+        'Joti Basfore', 'Ajay Mallick', 'Chandrika Mallick', 'Manju Mallick', 'Raja Mallick',
+        "Bhola's father-in-law", "Bhola's brother-in-law"
+      ];
+
+      const DEFAULT_CHECKLIST = [
+        { id: 'c1', text: 'Bus booked (Round-Trip, Siliguri ↔ Gorubathan)', done: false },
+        { id: 'c2', text: 'DJ / Sound system confirmed', done: false },
+        { id: 'c3', text: 'QR payment reminders sent in WhatsApp group', done: true },
+        { id: 'c4', text: 'Chicken & Pork ordered', done: false },
+        { id: 'c5', text: 'Rice, Daal, Mix Veg & Papad arranged', done: false },
+        { id: 'c6', text: 'Dahi & Mishti ordered', done: false },
+        { id: 'c7', text: 'Drinking water & first-aid kit ready', done: false }
+      ];
+
+      const EXPENSE_CATEGORIES = [
+        'Transport',
+        'Food & Beverages',
+        'Venue & Equipment',
+        'Miscellaneous'
+      ];
+
+      function createDefaultState() {
+        const members = DEFAULT_NAMES.map((name, idx) => {
+          const num = idx + 1;
+          let dupFlag = '';
+          if (num === 8 || num === 39) dupFlag = 'Duplicate check: Manju Mallick (#8 & #39)';
+          if (num === 9 || num === 37) dupFlag = 'Duplicate check: Ajay Mallick (#9 & #37)';
+          return {
+            id: 'm_' + num + '_' + Math.random().toString(36).slice(2, 6),
+            name,
+            paid: 0,
+            mode: 'UPI',
+            date: '',
+            note: dupFlag ? 'Verify duplicate' : '',
+            dupFlag,
+            excluded: false,
+            expanded: false
+          };
+        });
+        return {
+          members,
+          expenses: [],
+          checklist: DEFAULT_CHECKLIST.map(item => ({ ...item }))
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.members)) return createDefaultState();
+          return {
+            members: parsed.members,
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+            checklist: Array.isArray(parsed.checklist) ? parsed.checklist : DEFAULT_CHECKLIST.map(i => ({ ...i }))
+          };
+        } catch (err) {
+          showToast('Could not load saved data; starting fresh.', 'error');
+          return createDefaultState();
+        }
+      }
+
+      let state = loadState();
+      let activeTab = 'overview';
+      let memberFilter = 'all';
+      let searchQuery = '';
+      let messageLang = 'en';
+      let multiplier = 2;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('Storage full or blocked; changes may not persist.', 'error');
+        }
+      }
+
+      function showToast(msg, type = 'success') {
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold border text-center ${
+          type === 'error'
+            ? 'bg-red-900 text-white border-red-300'
+            : 'bg-forest text-white border-gold/70'
+        }`;
+        el.textContent = msg;
+        document.getElementById('toastContainer').appendChild(el);
+        setTimeout(() => el.remove(), 2600);
+      }
+
+      function formatINR(num) {
+        return '₹' + Number(num || 0).toLocaleString('en-IN');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getStats() {
+        const activeMembers = state.members.filter(m => !m.excluded);
+        const excludedCount = state.members.length - activeMembers.length;
+        const flaggedCount = state.members.filter(m => m.dupFlag && !m.excluded).length;
+        const confirmedCount = activeMembers.length;
+        const expected = confirmedCount * PER_HEAD;
+        const collected = activeMembers.reduce((sum, m) => sum + (Number(m.paid) || 0), 0);
+        const pending = Math.max(0, expected - collected);
+        const paidCount = activeMembers.filter(m => (Number(m.paid) || 0) >= PER_HEAD).length;
+        const expensesTotal = state.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+        const remainingCash = collected - expensesTotal;
+        const pct = expected > 0 ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
+
+        return {
+          confirmedCount,
+          excludedCount,
+          flaggedCount,
+          expected,
+          collected,
+          pending,
+          paidCount,
+          expensesTotal,
+          remainingCash,
+          pct
+        };
+      }
+
+      function getMemberStatus(m) {
+        if (m.excluded) return { label: 'Excluded', cls: 'bg-stone-200 text-stone-600' };
+        const paid = Number(m.paid) || 0;
+        if (paid >= PER_HEAD) return { label: 'Paid', cls: 'bg-forestLight text-forest' };
+        if (paid > 0) return { label: 'Partial', cls: 'bg-amber-100 text-amber-900' };
+        return { label: 'Pending', cls: 'bg-red-100 text-crimsonDark' };
+      }
+
+      function setActiveTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== 'tab-' + tab);
+        });
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tab;
+          btn.className = `tab-btn touch-btn px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer ${
+            isActive ? 'bg-crimson text-white' : 'bg-creamCard text-stone-700 border border-gold/40'
+          }`;
+        });
+        document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tab;
+          btn.className = `mobile-nav-btn touch-btn flex flex-col items-center justify-center py-1.5 text-[11px] cursor-pointer ${
+            isActive ? 'font-extrabold text-crimson bg-goldLight/60' : 'font-semibold text-stone-600'
+          }`;
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderOverview() {
+        const s = getStats();
+        document.getElementById('kpiMembers').textContent = s.confirmedCount;
+        document.getElementById('kpiMembersSub').textContent = `${s.excludedCount} excl · ${s.flaggedCount} dupes`;
+        document.getElementById('kpiExpected').textContent = formatINR(s.expected);
+        document.getElementById('kpiCollected').textContent = formatINR(s.collected);
+        document.getElementById('kpiCollectedPct').textContent = `${s.pct}% collected`;
+        document.getElementById('kpiPending').textContent = formatINR(s.pending);
+        document.getElementById('kpiPaidCount').textContent = `${s.paidCount} paid · ${Math.max(0, s.confirmedCount - s.paidCount)} due`;
+        document.getElementById('kpiRemainingCash').textContent = formatINR(s.remainingCash);
+        document.getElementById('kpiExpensesSub').textContent = `Spent: ${formatINR(s.expensesTotal)}`;
+
+        document.getElementById('progressLabel').textContent = `${formatINR(s.collected)} / ${formatINR(s.expected)} (${s.pct}%)`;
+        document.getElementById('progressBarFill').style.width = `${s.pct}%`;
+
+        // Deadline badge for 30/12/2026
+        const now = new Date();
+        const deadline = new Date(2026, 11, 30, 23, 59, 59);
+        const diffDays = Math.ceil((deadline - now) / (1000 * 60 * 60 * 24));
+        const badge = document.getElementById('deadlineBadge');
+        if (diffDays > 1) {
+          badge.textContent = `${diffDays} days left`;
+          badge.className = 'inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900';
+        } else if (diffDays === 1) {
+          badge.textContent = 'Due Tomorrow';
+          badge.className = 'inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-crimsonDark';
+        } else if (diffDays === 0) {
+          badge.textContent = 'Due Today';
+          badge.className = 'inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-crimsonDark';
+        } else {
+          badge.textContent = 'Deadline Passed';
+          badge.className = 'inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-200 text-stone-700';
+        }
+
+        // Multiplier buttons
+        document.querySelectorAll('.mult-btn').forEach(btn => {
+          const m = Number(btn.dataset.mult);
+          btn.className = `mult-btn touch-btn rounded-xl font-extrabold text-sm cursor-pointer ${
+            m === multiplier ? 'bg-crimson text-white' : 'bg-cream border border-gold/60 text-stone-800'
+          }`;
+        });
+        document.getElementById('multDetail').textContent = `${multiplier} family ${multiplier === 1 ? 'member' : 'members'}`;
+        document.getElementById('multTotal').textContent = formatINR(multiplier * PER_HEAD);
+      }
+
+      function renderMembers() {
+        const container = document.getElementById('membersCardsContainer');
+        const q = searchQuery.trim().toLowerCase();
+
+        const rows = state.members
+          .map((m, idx) => ({ m, serial: idx + 1 }))
+          .filter(({ m }) => {
+            if (q && !m.name.toLowerCase().includes(q) && !(m.note || '').toLowerCase().includes(q)) return false;
+            const paid = Number(m.paid) || 0;
+            if (memberFilter === 'excluded') return m.excluded;
+            if (memberFilter === 'dupes') return Boolean(m.dupFlag) && !m.excluded;
+            if (m.excluded) return false;
+            if (memberFilter === 'paid') return paid >= PER_HEAD;
+            if (memberFilter === 'partial') return paid > 0 && paid < PER_HEAD;
+            if (memberFilter === 'pending') return paid === 0;
+            return true;
+          });
+
+        if (rows.length === 0) {
+          container.innerHTML = `<div class="bg-creamCard rounded-2xl p-6 text-center text-sm text-stone-500 botanical-border">No participants match this filter.</div>`;
+          return;
+        }
+
+        container.innerHTML = rows.map(({ m, serial }) => {
+          const status = getMemberStatus(m);
+          const paid = Number(m.paid) || 0;
+          const balance = m.excluded ? 0 : Math.max(0, PER_HEAD - paid);
+          return `
+            <article class="bg-creamCard rounded-2xl p-3.5 botanical-border ${m.excluded ? 'opacity-60' : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <button type="button" data-action="toggleExpand" data-id="${m.id}" class="flex-1 text-left flex items-start gap-2.5 cursor-pointer min-w-0">
+                  <span class="w-7 h-7 rounded-lg bg-goldLight text-crimsonDark font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${serial}</span>
+                  <div class="min-w-0">
+                    <p class="font-extrabold text-sm text-stone-900 truncate">${escapeHtml(m.name)}</p>
+                    <p class="text-[11px] text-stone-600">Paid: <strong class="text-forest">${formatINR(paid)}</strong> · Bal: <strong>${formatINR(balance)}</strong> · ${escapeHtml(m.mode || 'UPI')}</p>
+                    ${m.dupFlag ? `<p class="text-[11px] font-bold text-amber-800 mt-0.5">${escapeHtml(m.dupFlag)}</p>` : ''}
+                  </div>
+                </button>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${status.cls}">${status.label}</span>
+              </div>
+
+              <!-- Quick Thumb Actions -->
+              <div class="grid grid-cols-3 gap-2 mt-3 no-print">
+                <button type="button" data-action="markPaid" data-id="${m.id}"
+                  class="touch-btn rounded-xl text-xs font-extrabold ${paid >= PER_HEAD ? 'bg-forestLight text-forest border border-forest/30' : 'bg-forest text-white'} cursor-pointer">
+                  ${paid >= PER_HEAD ? '✓ Paid' : 'Mark Paid'}
+                </button>
+                <button type="button" data-action="resetMember" data-id="${m.id}"
+                  class="touch-btn rounded-xl text-xs font-bold bg-cream border border-gold/60 text-stone-800 cursor-pointer">
+                  Reset
+                </button>
+                <button type="button" data-action="toggleExpand" data-id="${m.id}"
+                  class="touch-btn rounded-xl text-xs font-bold bg-goldLight/80 text-crimsonDark cursor-pointer">
+                  ${m.expanded ? 'Hide Edit' : 'Edit / Mode'}
+                </button>
+              </div>
+
+              <!-- Collapsible Details Editor -->
+              <div class="${m.expanded ? 'mt-3 pt-3 border-t border-gold/35 space-y-2.5' : 'hidden'} no-print">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Amount Paid (₹)</label>
+                    <input type="number" min="0" step="50" value="${paid}" ${m.excluded ? 'disabled' : ''}
+                      data-id="${m.id}" data-field="paid"
+                      class="member-field touch-btn w-full px-3 py-1.5 rounded-xl border border-gold/60 bg-white text-sm font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Payment Mode</label>
+                    <select data-id="${m.id}" data-field="mode" ${m.excluded ? 'disabled' : ''}
+                      class="member-field touch-btn w-full px-2.5 py-1.5 rounded-xl border border-gold/60 bg-white text-sm font-semibold">
+                      <option value="UPI" ${m.mode === 'UPI' ? 'selected' : ''}>UPI</option>
+                      <option value="Cash" ${m.mode === 'Cash' ? 'selected' : ''}>Cash</option>
+                      <option value="Bank Transfer" ${m.mode === 'Bank Transfer' ? 'selected' : ''}>Bank Transfer</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Payment Date</label>
+                    <input type="date" value="${escapeHtml(m.date || '')}" ${m.excluded ? 'disabled' : ''}
+                      data-id="${m.id}" data-field="date"
+                      class="member-field touch-btn w-full px-2.5 py-1.5 rounded-xl border border-gold/60 bg-white text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Note</label>
+                    <input type="text" value="${escapeHtml(m.note || '')}" placeholder="Family count / note"
+                      data-id="${m.id}" data-field="note"
+                      class="member-field touch-btn w-full px-2.5 py-1.5 rounded-xl border border-gold/60 bg-white text-xs" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-action="toggleExclude" data-id="${m.id}"
+                    class="touch-btn rounded-xl text-xs font-bold bg-stone-200 text-stone-800 cursor-pointer">
+                    ${m.excluded ? 'Include in Count' : 'Exclude Dupe/Absent'}
+                  </button>
+                  <button type="button" data-action="deleteMember" data-id="${m.id}"
+                    class="touch-btn rounded-xl text-xs font-bold bg-red-100 text-crimsonDark cursor-pointer">
+                    Remove Entry
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderExpenses() {
+        const s = getStats();
+        document.getElementById('expCollected').textContent = formatINR(s.collected);
+        document.getElementById('expTotal').textContent = formatINR(s.expensesTotal);
+        const remEl = document.getElementById('expRemaining');
+        remEl.textContent = formatINR(s.remainingCash);
+        remEl.className = `text-base sm:text-lg font-extrabold mt-0.5 ${s.remainingCash < 0 ? 'text-crimsonDark' : 'text-stone-900'}`;
+
+        document.getElementById('categoryBreakdown').innerHTML = EXPENSE_CATEGORIES.map(cat => {
+          const sum = state.expenses
+            .filter(e => e.category === cat)
+            .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+          return `
+            <div class="rounded-2xl bg-creamCard p-3 botanical-border">
+              <p class="text-[11px] font-bold text-stone-600 truncate">${cat}</p>
+              <p class="text-base font-extrabold text-stone-900 mt-0.5">${formatINR(sum)}</p>
+            </div>
+          `;
+        }).join('');
+
+        const list = document.getElementById('expensesList');
+        if (state.expenses.length === 0) {
+          list.innerHTML = `<div class="bg-creamCard rounded-2xl p-6 text-center text-sm text-stone-500 botanical-border">No expenses logged yet.</div>`;
+          return;
+        }
+        list.innerHTML = state.expenses.map(e => `
+          <div class="bg-creamCard rounded-2xl p-3.5 botanical-border flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-stone-900 truncate">${escapeHtml(e.title)}</p>
+              <p class="text-[11px] text-stone-600">${escapeHtml(e.category)} · ${escapeHtml(e.date || '-')}</p>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="font-extrabold text-sm text-crimson">${formatINR(e.amount)}</span>
+              <button type="button" data-exp-id="${e.id}" class="exp-del touch-btn px-3 rounded-xl text-xs font-bold bg-red-100 text-crimsonDark cursor-pointer">
+                Del
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderChecklist() {
+        const done = state.checklist.filter(c => c.done).length;
+        document.getElementById('checklistProgress').textContent = `${done} / ${state.checklist.length} done`;
+        document.getElementById('checklistItems').innerHTML = state.checklist.map(item => `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-gold/35">
+            <label class="flex items-center gap-3 flex-1 cursor-pointer min-h-[36px]">
+              <input type="checkbox" data-chk-id="${item.id}" ${item.done ? 'checked' : ''} class="chk-toggle w-5 h-5 accent-forest shrink-0" />
+              <span class="text-sm font-medium ${item.done ? 'line-through text-stone-400' : 'text-stone-900'}">${escapeHtml(item.text)}</span>
+            </label>
+            <button type="button" data-chk-del="${item.id}" class="chk-del touch-btn px-2.5 text-stone-400 hover:text-crimsonDark font-bold cursor-pointer">✕</button>
+          </div>
+        `).join('');
+      }
+
+      function renderMessages() {
+        const s = getStats();
+        const templates = messageLang === 'en' ? [
+          {
+            title: 'QR Payment Request',
+            body: `Hi everyone! Please pay ₹700/head online via the shared QR code for Gorubathan Picnic 2027 (03/01/2027) by 30/12/2026. Confirmed: ${s.confirmedCount}, Expected: ${formatINR(s.expected)}, Collected: ${formatINR(s.collected)}.`
+          },
+          {
+            title: 'Family Headcount Reminder',
+            body: `After paying on the QR code, please share screenshot + your name + how many family members you paid for (e.g., 2 people = ₹1,400).`
+          },
+          {
+            title: 'Online-Only Notice',
+            body: `Request to all members: please try to pay ONLINE ONLY using the QR code so tracking stays clean.`
+          },
+          {
+            title: 'General Meeting Request',
+            body: `Namaste everyone! Please confirm one suitable evening time today for our Gorubathan Picnic 2027 general meeting.`
+          }
+        ] : [
+          {
+            title: 'QR भुगतान अनुरोध',
+            body: `नमस्कार सभी! गोरुबथान पिकनिक 2027 (03/01/2027) के लिए ₹700/व्यक्ति QR कोड से 30/12/2026 तक भेजें। कन्फर्म: ${s.confirmedCount}, अनुमानित: ${formatINR(s.expected)}, एकत्रित: ${formatINR(s.collected)}।`
+          },
+          {
+            title: 'परिवार के सदस्यों की संख्या',
+            body: `QR से भुगतान के बाद स्क्रीनशॉट के साथ अपना नाम और कितने सदस्यों के लिए भुगतान किया है (जैसे 2 लोग = ₹1,400) लिखें।`
+          },
+          {
+            title: 'केवल ऑनलाइन भुगतान',
+            body: `अनुरोध है कि कृपया केवल ऑनलाइन QR कोड से ही भुगतान करें ताकि हिसाब साफ रहे।`
+          },
+          {
+            title: 'आम बैठक का समय',
+            body: `नमस्कार सभी को! गोरुबथान पिकनिक 2027 की आज शाम की बैठक के लिए कृपया एक उपयुक्त समय बताएं।`
+          }
+        ];
+
+        document.getElementById('messageCards').innerHTML = templates.map((t, i) => `
+          <div class="bg-creamCard rounded-2xl p-4 botanical-border space-y-3">
+            <h3 class="text-sm font-bold text-crimson">${t.title}</h3>
+            <p id="msg_${i}" class="text-xs sm:text-sm text-stone-800 bg-white p-3 rounded-xl border border-gold/35 whitespace-pre-line">${escapeHtml(t.body)}</p>
+            <button type="button" data-copy="msg_${i}" class="copy-msg touch-btn w-full sm:w-auto px-4 rounded-xl bg-forest text-white text-xs font-bold cursor-pointer">
+              Copy Message
+            </button>
+          </div>
+        `).join('');
+      }
+
+      function renderAll() {
+        renderOverview();
+        renderMembers();
+        renderExpenses();
+        renderChecklist();
+        renderMessages();
+      }
+
+      // Navigation bindings
+      document.querySelectorAll('.tab-btn, .mobile-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+
+      document.getElementById('btnJumpDupes').addEventListener('click', () => {
+        memberFilter = 'dupes';
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = `filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+            b.dataset.filter === 'dupes' ? 'bg-crimson text-white' : 'bg-cream text-stone-700 border border-gold/40'
+          }`;
+        });
+        setActiveTab('members');
+        renderMembers();
+      });
+
+      // Multiplier bindings
+      document.querySelectorAll('.mult-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          multiplier = Number(btn.dataset.mult) || 1;
+          renderOverview();
+        });
+      });
+
+      // Search & Filter chips
+      document.getElementById('searchMembers').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderMembers();
+      });
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          memberFilter = btn.dataset.filter;
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            b.className = `filter-btn touch-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+              b.dataset.filter === memberFilter ? 'bg-crimson text-white' : 'bg-cream text-stone-700 border border-gold/40'
+            }`;
+          });
+          renderMembers();
+        });
+      });
+
+      // Add member
+      document.getElementById('addMemberForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('newMemberName');
+        const noteEl = document.getElementById('newMemberNote');
+        const name = nameEl.value.trim();
+        if (!name) return;
+        state.members.push({
+          id: 'm_' + Date.now(),
+          name,
+          paid: 0,
+          mode: 'UPI',
+          date: '',
+          note: noteEl.value.trim(),
+          dupFlag: '',
+          excluded: false,
+          expanded: false
+        });
+        saveState();
+        renderAll();
+        nameEl.value = '';
+        noteEl.value = '';
+        showToast(`Added ${name}`);
+      });
+
+      // Member card actions
+      document.getElementById('membersCardsContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const m = state.members.find(x => x.id === btn.dataset.id);
+        if (!m) return;
+        const action = btn.dataset.action;
+        if (action === 'toggleExpand') {
+          m.expanded = !m.expanded;
+          renderMembers();
+        } else if (action === 'markPaid') {
+          m.paid = PER_HEAD;
+          if (!m.date) m.date = new Date().toISOString().slice(0, 10);
+          saveState();
+          renderAll();
+          showToast(`${m.name} marked Paid (₹700)`);
+        } else if (action === 'resetMember') {
+          m.paid = 0;
+          m.date = '';
+          saveState();
+          renderAll();
+          showToast(`${m.name} reset to Pending`);
+        } else if (action === 'toggleExclude') {
+          m.excluded = !m.excluded;
+          saveState();
+          renderAll();
+        } else if (action === 'deleteMember') {
+          state.members = state.members.filter(x => x.id !== m.id);
+          saveState();
+          renderAll();
+          showToast(`Removed ${m.name}`);
+        }
+      });
+
+      document.getElementById('membersCardsContainer').addEventListener('change', (e) => {
+        const input = e.target.closest('.member-field');
+        if (!input) return;
+        const m = state.members.find(x => x.id === input.dataset.id);
+        if (!m) return;
+        const field = input.dataset.field;
+        if (field === 'paid') m.paid = Math.max(0, Number(input.value) || 0);
+        else if (field === 'mode') m.mode = input.value;
+        else if (field === 'date') m.date = input.value;
+        else if (field === 'note') m.note = input.value;
+        saveState();
+        renderOverview();
+        renderExpenses();
+        renderMessages();
+      });
+
+      // Expenses
+      document.getElementById('addExpenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('expenseTitle').value.trim();
+        const category = document.getElementById('expenseCategory').value;
+        const amount = Math.max(0, Number(document.getElementById('expenseAmount').value) || 0);
+        const date = document.getElementById('expenseDate').value;
+        if (!title || amount <= 0) return;
+        state.expenses.unshift({ id: 'e_' + Date.now(), title, category, amount, date });
+        saveState();
+        renderAll();
+        e.target.reset();
+        document.getElementById('expenseDate').value = '2026-12-30';
+        showToast(`Logged ${formatINR(amount)}`);
+      });
+
+      document.getElementById('expensesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.exp-del');
+        if (!btn) return;
+        state.expenses = state.expenses.filter(x => x.id !== btn.dataset.expId);
+        saveState();
+        renderAll();
+        showToast('Expense deleted');
+      });
+
+      // Checklist
+      document.getElementById('checklistItems').addEventListener('change', (e) => {
+        const chk = e.target.closest('.chk-toggle');
+        if (!chk) return;
+        const item = state.checklist.find(x => x.id === chk.dataset.chkId);
+        if (item) item.done = chk.checked;
+        saveState();
+        renderChecklist();
+      });
+
+      document.getElementById('checklistItems').addEventListener('click', (e) => {
+        const del = e.target.closest('.chk-del');
+        if (!del) return;
+        state.checklist = state.checklist.filter(x => x.id !== del.dataset.chkDel);
+        saveState();
+        renderChecklist();
+      });
+
+      document.getElementById('addChecklistForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newChecklistText');
+        const text = input.value.trim();
+        if (!text) return;
+        state.checklist.push({ id: 'c_' + Date.now(), text, done: false });
+        saveState();
+        renderChecklist();
+        input.value = '';
+      });
+
+      // Messages EN/HI & Copy
+      document.getElementById('langEn').addEventListener('click', () => {
+        messageLang = 'en';
+        document.getElementById('langEn').className = 'touch-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-crimson text-white cursor-pointer';
+        document.getElementById('langHi').className = 'touch-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-stone-700 cursor-pointer';
+        renderMessages();
+      });
+
+      document.getElementById('langHi').addEventListener('click', () => {
+        messageLang = 'hi';
+        document.getElementById('langHi').className = 'touch-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-crimson text-white cursor-pointer';
+        document.getElementById('langEn').className = 'touch-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-stone-700 cursor-pointer';
+        renderMessages();
+      });
+
+      document.getElementById('messageCards').addEventListener('click', (e) => {
+        const btn = e.target.closest('.copy-msg');
+        if (!btn) return;
+        const text = document.getElementById(btn.dataset.copy)?.textContent || '';
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Message copied!');
+        } catch (err) {
+          showToast('Copy failed; copy manually.', 'error');
+        }
+        document.body.removeChild(ta);
+      });
+
+      // Export CSV
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        const rows = [['Type', 'Serial/Category', 'Name/Title', 'Excluded/Date', 'Paid/Amount', 'Mode', 'Note']];
+        state.members.forEach((m, i) => {
+          rows.push(['Member', i + 1, m.name, m.excluded ? 'Excluded' : (m.date || ''), m.paid || 0, m.mode || '', m.note || '']);
+        });
+        state.expenses.forEach(e => {
+          rows.push(['Expense', e.category, e.title, e.date || '', e.amount || 0, '', '']);
+        });
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'gorubathan-picnic-2027.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV exported');
+      });
+
+      // Export JSON Backup
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const payload = JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'gorubathan-picnic-2027-backup.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON backup saved');
+      });
+
+      // Restore JSON Backup
+      document.getElementById('inputRestoreJson').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (!Array.isArray(parsed.members)) throw new Error('Invalid backup format');
+            state = {
+              members: parsed.members,
+              expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+              checklist: Array.isArray(parsed.checklist) ? parsed.checklist : DEFAULT_CHECKLIST.map(i => ({ ...i }))
+            };
+            saveState();
+            renderAll();
+            showToast('JSON backup restored');
+          } catch (err) {
+            showToast('Invalid JSON backup file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Print
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+      // Reset Confirmation Modal (no confirm())
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('btnOpenReset').addEventListener('click', () => {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      });
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        renderAll();
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        showToast('Reset to default 42 members.');
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
